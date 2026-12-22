@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 반 칭찬카드 관리</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 교실 TV에서도 잘 보이는 둥글고 큰 글씨체 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'title': ['"Jua"', 'sans-serif'],
+                        'body': ['"Gowun Dodum"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Gowun Dodum', sans-serif;
+            background-color: #FFFDF5;
+            color: #374151;
+        }
+        h1, h2, h3, .font-title {
+            font-family: 'Jua', sans-serif;
+        }
+
+        /* 선물 상자 흔들림 & 열림 애니메이션 */
+        @keyframes wobble {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-5deg) scale(1.05); }
+            75% { transform: rotate(5deg) scale(1.05); }
+        }
+        .box-wobble:hover {
+            animation: wobble 0.5s ease-in-out infinite;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-6 px-4 sm:px-6 lg:px-8">
+
+    <div class="max-w-7xl mx-auto">
+        <!-- 상단 헤더 -->
+        <header class="flex flex-col md:flex-row justify-between items-center gap-4 mb-8 bg-white rounded-3xl p-6 shadow-md border-4 border-amber-100">
+            <div class="text-center md:text-left">
+                <h1 class="text-4xl sm:text-5xl text-amber-500 tracking-wide drop-shadow-sm">
+                    ⭐ 우리 반 칭찬카드 보드
+                </h1>
+                <p class="text-xl text-gray-600 mt-1">
+                    칭찬카드 <b>30장</b>을 모으면 <b>행운의 선물 상자</b>를 열 수 있어요!
+                </p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3">
+                <button type="button" id="open-prize-settings-btn" class="px-5 py-3 rounded-2xl bg-violet-400 hover:bg-violet-500 text-white text-xl font-title shadow-sm transition-all active:scale-95">
+                    🎁 선물 이름 수정
+                </button>
+                <button type="button" id="save-btn" class="px-5 py-3 rounded-2xl bg-emerald-400 hover:bg-emerald-500 text-white text-xl font-title shadow-sm transition-all active:scale-95">
+                    ☁️ 저장하기
+                </button>
+                <button type="button" id="load-btn" class="px-5 py-3 rounded-2xl bg-sky-400 hover:bg-sky-500 text-white text-xl font-title shadow-sm transition-all active:scale-95">
+                    🔄 불러오기
+                </button>
+            </div>
+        </header>
+
+        <!-- 알림 메시지 토스트 (alert 대체) -->
+        <div id="toast" class="hidden fixed top-6 left-1/2 transform -translate-x-1/2 z-50 px-8 py-4 rounded-full shadow-xl border-2 text-2xl font-title transition-all duration-300">
+            <span id="toast-text"></span>
+        </div>
+
+        <!-- 상단 컨트롤 패널: 학생 추가 & 칭찬카드 주기 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+            <!-- 학생 추가 영역 -->
+            <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-md border-4 border-sky-100">
+                <h2 class="text-2xl sm:text-3xl font-title text-sky-600 mb-4">
+                    👧 학생 추가하기
+                </h2>
+                <div class="flex gap-3">
+                    <input 
+                        type="text" 
+                        id="new-student-name" 
+                        placeholder="학생 이름 입력 (예: 김민준)"
+                        class="flex-1 text-2xl px-4 py-3 rounded-2xl border-2 border-sky-200 focus:border-sky-400 focus:ring-4 focus:ring-sky-100 outline-none bg-sky-50/30"
+                    />
+                    <button type="button" id="add-student-btn" class="px-6 py-3 rounded-2xl bg-sky-400 hover:bg-sky-500 text-white text-2xl font-title shadow-sm transition-all active:scale-95 shrink-0">
+                        추가
+                    </button>
+                </div>
+                <p class="text-base text-gray-500 mt-3">* 학생 카드를 클릭하면 받은 날짜와 사유를 볼 수 있어요.</p>
+            </div>
+
+            <!-- 칭찬카드 주기 영역 -->
+            <div class="lg:col-span-7 bg-white rounded-3xl p-6 shadow-md border-4 border-pink-100">
+                <h2 class="text-2xl sm:text-3xl font-title text-pink-500 mb-4">
+                    💌 칭찬카드 1장 주기
+                </h2>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <select id="praise-student-select" class="sm:w-1/3 text-2xl px-4 py-3 rounded-2xl border-2 border-pink-200 focus:border-pink-400 outline-none bg-pink-50/30 font-bold text-gray-700">
+                        <option value="">학생 선택</option>
+                    </select>
+                    <input 
+                        type="text" 
+                        id="praise-reason-input" 
+                        placeholder="칭찬 사유를 꼭 적어주세요! (예: 급식 정리 도움)"
+                        class="flex-1 text-xl px-4 py-3 rounded-2xl border-2 border-pink-200 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 outline-none bg-pink-50/30"
+                    />
+                    <button type="button" id="give-card-btn" class="px-6 py-3 rounded-2xl bg-pink-400 hover:bg-pink-500 text-white text-2xl font-title shadow-sm transition-all active:scale-95 shrink-0">
+                        +1장 주기
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 학생 목록 그리드 (교실 TV 최적화 큰 카드) -->
+        <section>
+            <div class="flex justify-between items-center mb-4 px-2">
+                <h2 class="text-3xl font-title text-gray-700">
+                    📋 우리 반 칭찬 현황 <span id="total-student-badge" class="ml-2 text-2xl bg-amber-100 text-amber-800 px-4 py-1 rounded-full">0명</span>
+                </h2>
+                <span id="cloud-status" class="text-base font-bold text-gray-400">로컬 준비 완료</span>
+            </div>
+
+            <div id="student-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- 학생 카드가 여기에 생성됩니다 -->
+            </div>
+
+            <div id="empty-state" class="hidden text-center py-16 bg-white rounded-3xl border-4 border-dashed border-gray-200">
+                <p class="text-3xl font-title text-gray-400 mb-2">아직 등록된 학생이 없어요</p>
+                <p class="text-xl text-gray-400">위에서 학생 이름을 입력해 추가해 주세요!</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- 모달 1: 학생 받은 내역 보기 -->
+    <div id="history-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border-4 border-amber-200 pop-in max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4 pb-4 border-b-2 border-amber-100">
+                <div>
+                    <h3 id="history-modal-title" class="text-3xl sm:text-4xl font-title text-amber-600">학생 이름 칭찬 내역</h3>
+                    <p id="history-modal-count" class="text-xl text-gray-500 mt-1">현재 0/30장</p>
+                </div>
+                <button type="button" id="close-history-btn" class="w-12 h-12 rounded-full bg-gray-100 hover:bg-gray-200 text-2xl font-bold text-gray-600 flex items-center justify-center">×</button>
+            </div>
+            <div id="history-list" class="flex-1 overflow-y-auto space-y-3 pr-2">
+                <!-- 내역 아이템 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 2: 삭제 확인 창 (confirm 대체) -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border-4 border-rose-200 pop-in text-center">
+            <div class="text-6xl mb-4">⚠️</div>
+            <h3 class="text-3xl font-title text-gray-800 mb-2">정말 삭제할까요?</h3>
+            <p id="delete-modal-text" class="text-xl text-gray-600 mb-8"></p>
+            <div class="grid grid-cols-2 gap-4">
+                <button type="button" id="cancel-delete-btn" class="py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-2xl font-title">취소</button>
+                <button type="button" id="confirm-delete-btn" class="py-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white text-2xl font-title shadow-md">삭제하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 3: 선물 이름 수정 -->
+    <div id="prize-modal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-8 shadow-2xl border-4 border-violet-200 pop-in">
+            <h3 class="text-3xl font-title text-violet-600 mb-2">🎁 선물 3가지 이름 수정</h3>
+            <p class="text-lg text-gray-500 mb-6">30장 뽑기 상자에서 나올 선물을 직접 정할 수 있어요.</p>
+            <div class="space-y-4 mb-8">
+                <div>
+                    <label class="block text-xl font-bold text-gray-700 mb-1">선물 1</label>
+                    <input type="text" id="prize-input-0" class="w-full text-2xl px-4 py-3 rounded-2xl border-2 border-violet-200 focus:border-violet-400 outline-none bg-violet-50/30">
+                </div>
+                <div>
+                    <label class="block text-xl font-bold text-gray-700 mb-1">선물 2</label>
+                    <input type="text" id="prize-input-1" class="w-full text-2xl px-4 py-3 rounded-2xl border-2 border-violet-200 focus:border-violet-400 outline-none bg-violet-50/30">
+                </div>
+                <div>
+                    <label class="block text-xl font-bold text-gray-700 mb-1">선물 3</label>
+                    <input type="text" id="prize-input-2" class="w-full text-2xl px-4 py-3 rounded-2xl border-2 border-violet-200 focus:border-violet-400 outline-none bg-violet-50/30">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <button type="button" id="cancel-prize-btn" class="py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-2xl font-title">취소</button>
+                <button type="button" id="save-prize-btn" class="py-3 rounded-2xl bg-violet-500 hover:bg-violet-600 text-white text-2xl font-title shadow-md">적용하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 모달 4: 30장 달성! 선물 상자 뽑기 게임 -->
+    <div id="game-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-8 shadow-2xl border-4 border-amber-300 pop-in text-center">
+            <h3 id="game-modal-title" class="text-4xl sm:text-5xl font-title text-amber-500 mb-2">🎉 행운의 선물 뽑기!</h3>
+            <p id="game-modal-subtitle" class="text-2xl text-gray-600 mb-8">세 개의 상자 중 하나를 골라주세요! (30장 차감)</p>
+
+            <!-- 상자 3개 -->
+            <div id="boxes-container" class="grid grid-cols-3 gap-4 sm:gap-8 mb-8">
+                <button type="button" data-box="0" class="gift-box box-wobble bg-pink-50 hover:bg-pink-100 border-4 border-pink-300 rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center shadow-md transition-all cursor-pointer">
+                    <span class="text-6xl sm:text-8xl mb-3">🎁</span>
+                    <span class="text-2xl sm:text-3xl font-title text-pink-600">1번 상자</span>
+                </button>
+                <button type="button" data-box="1" class="gift-box box-wobble bg-sky-50 hover:bg-sky-100 border-4 border-sky-300 rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center shadow-md transition-all cursor-pointer">
+                    <span class="text-6xl sm:text-8xl mb-3">🎁</span>
+                    <span class="text-2xl sm:text-3xl font-title text-sky-600">2번 상자</span>
+                </button>
+                <button type="button" data-box="2" class="gift-box box-wobble bg-emerald-50 hover:bg-emerald-100 border-4 border-emerald-300 rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center shadow-md transition-all cursor-pointer">
+                    <span class="text-6xl sm:text-8xl mb-3">🎁</span>
+                    <span class="text-2xl sm:text-3xl font-title text-emerald-600">3번 상자</span>
+                </button>
+            </div>
+
+            <!-- 당첨 결과 표시 영역 -->
+            <div id="game-result" class="hidden bg-amber-50 border-4 border-amber-300 rounded-3xl p-8 mb-6 pop-in">
+                <p class="text-2xl text-amber-700 font-bold mb-2">축하합니다! 당첨된 선물은...</p>
+                <p id="won-prize-text" class="text-4xl sm:text-6xl font-title text-pink-500 my-4"></p>
+                <p class="text-xl text-gray-600">칭찬카드 30장이 차감되었습니다.</p>
+            </div>
+
+            <button type="button" id="close-game-btn" class="px-10 py-3 rounded-2xl bg-gray-200 hover:bg-gray-300 text-gray-700 text-2xl font-title transition-all">
+                닫기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // 목표 칭찬카드 수
+        const GOAL_CARDS = 30;
+
+        // 상태 데이터
+        let students = [
+            {
+                id: 's1',
+                name: '김민준',
+                count: 12,
+                history: [
+                    { date: '2026-12-20 10:15', reason: '아침 독서 시간에 집중했어요' },
+                    { date: '2026-12-21 13:40', reason: '친구의 필통을 함께 찾아줬어요' }
+                ]
+            },
+            {
+                id: 's2',
+                name: '이서연',
+                count: 30,
+                history: [
+                    { date: '2026-12-22 09:30', reason: '학급 문고 정리를 열심히 도왔어요' }
+                ]
+            }
+        ];
+        let prizes = ['숙제 1회 면제권', '짝꿍 자유 선택권', '선생님과 간식 쿠폰'];
+        let pendingDeleteId = null;
+        let currentGameStudentId = null;
+        let gamePlayed = false;
+        let toastTimer = null;
+
+        // DOM 요소 참조
+        const studentGrid = document.getElementById('student-grid');
+        const emptyState = document.getElementById('empty-state');
+        const totalStudentBadge = document.getElementById('total-student-badge');
+        const newStudentName = document.getElementById('new-student-name');
+        const addStudentBtn = document.getElementById('add-student-btn');
+        const praiseStudentSelect = document.getElementById('praise-student-select');
+        const praiseReasonInput = document.getElementById('praise-reason-input');
+        const giveCardBtn = document.getElementById('give-card-btn');
+        const toast = document.getElementById('toast');
+        const toastText = document.getElementById('toast-text');
+        const cloudStatus = document.getElementById('cloud-status');
+
+        // 모달 요소
+        const historyModal = document.getElementById('history-modal');
+        const historyModalTitle = document.getElementById('history-modal-title');
+        const historyModalCount = document.getElementById('history-modal-count');
+        const historyList = document.getElementById('history-list');
+        const closeHistoryBtn = document.getElementById('close-history-btn');
+
+        const deleteModal = document.getElementById('delete-modal');
+        const deleteModalText = document.getElementById('delete-modal-text');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+        const prizeModal = document.getElementById('prize-modal');
+        const openPrizeSettingsBtn = document.getElementById('open-prize-settings-btn');
+        const cancelPrizeBtn = document.getElementById('cancel-prize-btn');
+        const savePrizeBtn = document.getElementById('save-prize-btn');
+
+        const gameModal = document.getElementById('game-modal');
+        const gameModalTitle = document.getElementById('game-modal-title');
+        const gameModalSubtitle = document.getElementById('game-modal-subtitle');
+        const boxesContainer = document.getElementById('boxes-container');
+        const gameResult = document.getElementById('game-result');
+        const wonPrizeText = document.getElementById('won-prize-text');
+        const closeGameBtn = document.getElementById('close-game-btn');
+
+        /**
+         * 토스트 알림 메시지 표시 (alert 대체)
+         */
+        function showToast(text, isError = false) {
+            toastText.textContent = text;
+            toast.className = `fixed top-6 left-1/2 transform -translate-x-1/2 z-50 px-8 py-4 rounded-full shadow-xl border-2 text-2xl font-title transition-all duration-300 ${
+                isError
+                    ? 'bg-rose-100 border-rose-300 text-rose-800'
+                    : 'bg-emerald-100 border-emerald-300 text-emerald-800'
+            }`;
+            toast.classList.remove('hidden');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        /**
+         * 현재 날짜/시간 포맷
+         */
+        function getNowString() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            return `${y}-${m}-${d} ${hh}:${mm}`;
+        }
+
+        /**
+         * 전체 화면(학생 카드, 드롭다운) 렌더링
+         */
+        function renderAll() {
+            totalStudentBadge.textContent = `${students.length}명`;
+
+            // 드롭다운 갱신
+            const prevSelected = praiseStudentSelect.value;
+            praiseStudentSelect.innerHTML = '<option value="">학생 선택</option>' +
+                students.map(s => `<option value="${s.id}">${s.name} (${s.count}장)</option>`).join('');
+            if (students.some(s => s.id === prevSelected)) {
+                praiseStudentSelect.value = prevSelected;
+            }
+
+            // 빈 상태 처리
+            if (students.length === 0) {
+                studentGrid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            // 학생 카드 렌더링
+            studentGrid.innerHTML = '';
+            students.forEach(student => {
+                const percent = Math.min(100, Math.round((student.count / GOAL_CARDS) * 100));
+                const canPlay = student.count >= GOAL_CARDS;
+
+                const card = document.createElement('div');
+                card.className = `bg-white rounded-3xl p-6 shadow-md border-4 transition-all ${
+                    canPlay ? 'border-amber-300 ring-4 ring-amber-100' : 'border-gray-100 hover:border-amber-200'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <button type="button" data-action="history" class="text-left group flex-1 cursor-pointer">
+                            <h3 class="text-3xl sm:text-4xl font-title text-gray-800 group-hover:text-amber-500 transition-colors">
+                                ${student.name}
+                            </h3>
+                            <span class="text-sm text-gray-400 group-hover:text-amber-500">클릭해서 내역 보기 ▸</span>
+                        </button>
+                        <button type="button" data-action="delete" title="학생 삭제" class="text-gray-300 hover:text-rose-500 text-2xl font-bold p-2 transition-colors">
+                            ×
+                        </button>
+                    </div>
+
+                    <div class="flex justify-between items-end mb-2">
+                        <span class="text-2xl font-title ${canPlay ? 'text-amber-500' : 'text-sky-600'}">
+                            ${student.count} / ${GOAL_CARDS}
+                        </span>
+                        <span class="text-lg font-bold text-gray-400">${percent}%</span>
+                    </div>
+
+                    <!-- 진행 막대 -->
+                    <div class="w-full h-7 bg-gray-100 rounded-full overflow-hidden mb-5 border border-gray-200">
+                        <div class="h-full rounded-full transition-all duration-500 ${
+                            canPlay
+                                ? 'bg-gradient-to-r from-amber-400 to-pink-400'
+                                : 'bg-gradient-to-r from-sky-300 to-emerald-400'
+                        }" style="width: ${percent}%"></div>
+                    </div>
+
+                    <!-- 게임 참여 버튼 (30장 이상 활성화) -->
+                    <button type="button" data-action="game" ${canPlay ? '' : 'disabled'} class="w-full py-3 rounded-2xl text-2xl font-title transition-all shadow-sm ${
+                        canPlay
+                            ? 'bg-amber-400 hover:bg-amber-500 text-white active:scale-95 cursor-pointer'
+                            : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                    }">
+                        ${canPlay ? '🎮 게임 참여하기!' : `🔒 ${GOAL_CARDS - student.count}장 더 필요해요`}
+                    </button>
+                `;
+
+                // 카드 내부 버튼 이벤트 연결
+                card.querySelector('[data-action="history"]').addEventListener('click', () => openHistoryModal(student));
+                card.querySelector('[data-action="delete"]').addEventListener('click', () => openDeleteModal(student));
+                if (canPlay) {
+                    card.querySelector('[data-action="game"]').addEventListener('click', () => openGameModal(student));
+                }
+
+                studentGrid.appendChild(card);
+            });
+        }
+
+        /**
+         * 학생 추가
+         */
+        function addStudent() {
+            const name = newStudentName.value.trim();
+            if (!name) {
+                showToast('학생 이름을 입력해 주세요!', true);
+                newStudentName.focus();
+                return;
+            }
+            if (students.some(s => s.name === name)) {
+                showToast('이미 등록된 이름입니다!', true);
+                return;
+            }
+            students.push({
+                id: 's_' + Date.now(),
+                name: name,
+                count: 0,
+                history: []
+            });
+            newStudentName.value = '';
+            renderAll();
+            showToast(`${name} 학생이 추가되었습니다!`);
+        }
+
+        /**
+         * 칭찬카드 1장 주기 (사유 필수)
+         */
+        function givePraiseCard() {
+            const studentId = praiseStudentSelect.value;
+            const reason = praiseReasonInput.value.trim();
+
+            if (!studentId) {
+                showToast('칭찬받을 학생을 선택해 주세요!', true);
+                praiseStudentSelect.focus();
+                return;
+            }
+            if (!reason) {
+                showToast('칭찬 사유를 꼭 적어주세요!', true);
+                praiseReasonInput.focus();
+                return;
+            }
+
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+
+            student.count += 1;
+            student.history.unshift({
+                date: getNowString(),
+                reason: reason
+            });
+
+            praiseReasonInput.value = '';
+            renderAll();
+            showToast(`🌟 ${student.name} 학생에게 칭찬카드 +1장!`);
+        }
+
+        /**
+         * 받은 내역 모달 열기
+         */
+        function openHistoryModal(student) {
+            historyModalTitle.textContent = `🏅 ${student.name} 학생의 칭찬 내역`;
+            historyModalCount.textContent = `현재 보유: ${student.count}장 / 목표 ${GOAL_CARDS}장`;
+
+            if (!student.history || student.history.length === 0) {
+                historyList.innerHTML = '<p class="text-center text-xl text-gray-400 py-10">아직 받은 내역이 없습니다.</p>';
+            } else {
+                historyList.innerHTML = student.history.map(item => `
+                    <div class="bg-amber-50/70 border-2 border-amber-100 rounded-2xl p-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                        <span class="text-xl font-bold text-gray-800">${item.reason}</span>
+                        <span class="text-base text-amber-700 font-bold bg-white px-3 py-1 rounded-full shrink-0">${item.date}</span>
+                    </div>
+                `).join('');
+            }
+            historyModal.classList.remove('hidden');
+        }
+
+        /**
+         * 삭제 확인 모달 열기
+         */
+        function openDeleteModal(student) {
+            pendingDeleteId = student.id;
+            deleteModalText.textContent = `${student.name} 학생의 카드(${student.count}장)와 내역이 모두 사라집니다.`;
+            deleteModal.classList.remove('hidden');
+        }
+
+        /**
+         * 게임(선물 상자 3개 뽑기) 모달 열기
+         */
+        function openGameModal(student) {
+            currentGameStudentId = student.id;
+            gamePlayed = false;
+            gameModalTitle.textContent = `🎉 ${student.name} 학생의 선물 뽑기!`;
+            gameModalSubtitle.textContent = '세 개의 상자 중 하나를 골라주세요! (칭찬카드 30장 차감)';
+            boxesContainer.classList.remove('hidden');
+            gameResult.classList.add('hidden');
+            gameModal.classList.remove('hidden');
+        }
+
+        /**
+         * 선물 상자 클릭 처리
+         */
+        document.querySelectorAll('.gift-box').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (gamePlayed || !currentGameStudentId) return;
+                const student = students.find(s => s.id === currentGameStudentId);
+                if (!student || student.count < GOAL_CARDS) return;
+
+                gamePlayed = true;
+                // 선물 3가지 중 무작위 당첨
+                const randomIndex = Math.floor(Math.random() * prizes.length);
+                const wonPrize = prizes[randomIndex] || '깜짝 선물';
+
+                // 30장 차감 및 내역 기록
+                student.count -= GOAL_CARDS;
+                student.history.unshift({
+                    date: getNowString(),
+                    reason: `🎁 [선물 뽑기 사용 -30장] 당첨: ${wonPrize}`
+                });
+
+                boxesContainer.classList.add('hidden');
+                wonPrizeText.textContent = `🎁 ${wonPrize}`;
+                gameResult.classList.remove('hidden');
+                gameModalSubtitle.textContent = `${student.name} 학생, 정말 축하해요!`;
+
+                renderAll();
+            });
+        });
+
+        // 이벤트 리스너 등록
+        addStudentBtn.addEventListener('click', addStudent);
+        newStudentName.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addStudent();
+        });
+        giveCardBtn.addEventListener('click', givePraiseCard);
+        praiseReasonInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') givePraiseCard();
+        });
+
+        closeHistoryBtn.addEventListener('click', () => historyModal.classList.add('hidden'));
+        cancelDeleteBtn.addEventListener('click', () => {
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+        });
+        confirmDeleteBtn.addEventListener('click', () => {
+            if (pendingDeleteId) {
+                students = students.filter(s => s.id !== pendingDeleteId);
+                pendingDeleteId = null;
+                renderAll();
+                showToast('학생이 삭제되었습니다.');
+            }
+            deleteModal.classList.add('hidden');
+        });
+
+        openPrizeSettingsBtn.addEventListener('click', () => {
+            document.getElementById('prize-input-0').value = prizes[0] || '';
+            document.getElementById('prize-input-1').value = prizes[1] || '';
+            document.getElementById('prize-input-2').value = prizes[2] || '';
+            prizeModal.classList.remove('hidden');
+        });
+        cancelPrizeBtn.addEventListener('click', () => prizeModal.classList.add('hidden'));
+        savePrizeBtn.addEventListener('click', () => {
+            prizes = [
+                document.getElementById('prize-input-0').value.trim() || '선물 1',
+                document.getElementById('prize-input-1').value.trim() || '선물 2',
+                document.getElementById('prize-input-2').value.trim() || '선물 3'
+            ];
+            prizeModal.classList.add('hidden');
+            showToast('🎁 선물 이름이 수정되었습니다!');
+        });
+
+        closeGameBtn.addEventListener('click', () => gameModal.classList.add('hidden'));
+
+        // 초기 렌더링
+        renderAll();
+    </script>
+
+    <!-- Firebase Firestore 클라우드 저장 연동 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBeYTBmBxUS8U-gKtJn_LmZzHZj3B1Kevk",
+            authDomain: "group-maker-f2685.firebaseapp.com",
+            projectId: "group-maker-f2685",
+            storageBucket: "group-maker-f2685.firebasestorage.app",
+            messagingSenderId: "715232950504",
+            appId: "1:715232950504:web:c722275ba96affd632315d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        // 칭찬카드 공용 저장 경로
+        const praiseDocRef = doc(db, "artifacts", "praise-card", "public", "data", "settings", "shared_class");
+
+        const saveBtn = document.getElementById('save-btn');
+        const loadBtn = document.getElementById('load-btn');
+
+        async function saveToCloud() {
+            try {
+                await setDoc(praiseDocRef, {
+                    students: students,
+                    prizes: prizes,
+                    updatedAt: new Date().toISOString()
+                });
+                cloudStatus.textContent = '☁️ 클라우드 저장 완료';
+                showToast('☁️ 클라우드에 안전하게 저장되었습니다!');
+            } catch (error) {
+                console.error('저장 실패:', error);
+                cloudStatus.textContent = '⚠️ 저장 실패 (규칙 확인 필요)';
+                showToast('저장에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.', true);
+            }
+        }
+
+        async function loadFromCloud(silent = false) {
+            try {
+                const snap = await getDoc(praiseDocRef);
+                if (!snap.exists()) {
+                    if (!silent) showToast('클라우드에 저장된 데이터가 없습니다.', true);
+                    return;
+                }
+                const data = snap.data();
+                if (Array.isArray(data.students)) students = data.students;
+                if (Array.isArray(data.prizes) && data.prizes.length === 3) prizes = data.prizes;
+                renderAll();
+                cloudStatus.textContent = '☁️ 최신 데이터 불러옴';
+                if (!silent) showToast('🔄 클라우드 데이터를 불러왔습니다!');
+            } catch (error) {
+                console.error('불러오기 실패:', error);
+                if (!silent) showToast('불러오기에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.', true);
+            }
+        }
+
+        saveBtn.addEventListener('click', saveToCloud);
+        loadBtn.addEventListener('click', () => loadFromCloud(false));
+
+        // 페이지 열릴 때 자동 불러오기
+        loadFromCloud(true);
+    </script>
+</body>
+</html>
